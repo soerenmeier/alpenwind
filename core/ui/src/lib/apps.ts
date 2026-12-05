@@ -2,7 +2,6 @@ import { Core } from 'core-lib';
 import { apps as appsApi } from '../api/apps.js';
 import Settings from '../settings/app.js';
 import App from './App.js';
-import { sortToHigher } from 'chuchi-utils';
 
 export let apps: App[] = [];
 
@@ -68,8 +67,13 @@ async function importAppDev(key: string) {
 export async function loadApps(cl: Core) {
 	const list = await appsApi();
 	apps = list.map(a => new DynamicApp(a));
-	apps.push(new Settings());
 	await Promise.all(apps.map(a => a.prepare(cl)));
 	apps.forEach(a => a.init(cl));
-	apps.sort((a, b) => sortToHigher(a.name(), b.name()));
+	apps.sort((a, b) => a.name().localeCompare(b.name(), 'de'));
+
+	// settings always comes last
+	const settings = new Settings();
+	await settings.prepare(cl);
+	settings.init(cl);
+	apps.push(settings);
 }
