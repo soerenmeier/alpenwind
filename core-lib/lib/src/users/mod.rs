@@ -31,9 +31,12 @@ pub fn get_token(header: &RequestHeader) -> Option<Token> {
 }
 
 pub fn get_token_from_cookie(header: &RequestHeader) -> Option<Token> {
+	// the browser might send other cookies as well (for example from a
+	// parent domain)
 	header
-		.value("cookie")
-		.and_then(|v| v.trim().strip_prefix("data-token="))
+		.value("cookie")?
+		.split(';')
+		.find_map(|c| c.trim().strip_prefix("data-token="))
 		.and_then(|t| t.trim().parse().ok())
 }
 
