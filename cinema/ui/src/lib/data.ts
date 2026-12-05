@@ -189,9 +189,10 @@ export class DashboardEntries {
 		list.forEach(entry => {
 			let updatedOn = entry.progressUpdatedOn();
 			// check if the entry might be the lastWatched
-			// a finished entry is not shown as lastWatched
+			// a finished or not started entry is not shown as lastWatched
 			if (
 				updatedOn &&
+				entry.percent() > MIN_PERCENT &&
 				entry.percent() < MAX_PERCENT &&
 				(!lastWatchedTime || lastWatchedTime.time < updatedOn.time)
 			) {
@@ -309,6 +310,9 @@ export interface Entry {
 	watchedPercent(position: number, totalLen: number): number;
 
 	setProgress(percent: number): void;
+
+	// sets the movie or all episodes, returns the updates to send
+	setCompleted(completed: boolean): [ProgressId, number][];
 }
 
 function newEntry(entry: ApiEntry): Entry {
@@ -405,6 +409,12 @@ export class MovieEntry implements Entry {
 
 	setProgress(percent: number) {
 		this.data.setProgress(percent);
+	}
+
+	setCompleted(completed: boolean): [ProgressId, number][] {
+		const percent = completed ? 1 : 0;
+		this.setProgress(percent);
+		return [[this.progressId(), percent]];
 	}
 }
 
@@ -540,6 +550,15 @@ export class SeriesEntry implements Entry {
 
 	setProgress(percent: number) {
 		this.episode().setProgress(percent);
+	}
+
+	setCompleted(completed: boolean): [ProgressId, number][] {
+		const percent = completed ? 1 : 0;
+		const updates = this.seasons.flatMap((_, i) =>
+			this.setProgressOnEpisode(i, null, percent),
+		);
+		this.calcCurrentEpisode();
+		return updates;
 	}
 
 	setProgressOnEpisode(

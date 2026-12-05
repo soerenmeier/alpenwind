@@ -6,7 +6,8 @@
 	import BackBtn from 'core-lib-ui/BackBtn';
 	import MenuBtn from 'core-lib-ui/MenuBtn';
 
-	import { newProgressStream, bgImg } from './lib/api';
+	import { LazyProgressStream, bgImg } from './lib/api';
+	import type { ProgressStream } from './lib/api';
 	import { Entry, loadEntry, SeriesEntry } from './lib/data';
 	import SeekBar from './ui/seekbar.svelte';
 	import Video from './ui/video';
@@ -52,11 +53,15 @@
 	let credits = 0;
 	let watchedTime = '00:00';
 	let remainingTime = '00:00';
-	let progressStream = newProgressStream();
+	// opened in load, after a sender the overview was still opening is gone
+	const lazyProgressStream = new LazyProgressStream();
+	let progressStream: ProgressStream = null;
 	let rmPositionUpdate = () => {};
 	async function load() {
 		entry = await loadEntry(id, session.getValid().token);
-		await progressStream.open(session.getValid().token);
+		progressStream = await lazyProgressStream.open(
+			session.getValid().token,
+		);
 		await updateVideo();
 
 		rmPositionUpdate = video.onPositionUpdate(onVideoPositionUpdate);
@@ -313,9 +318,7 @@
 		);
 
 		try {
-			progressIds.forEach(([id, percent]) => {
-				progressStream.send(id, percent);
-			});
+			progressStream.sendAll(progressIds);
 		} catch (e) {
 			showSendError(e);
 			throw e;
@@ -327,7 +330,7 @@
 	}
 
 	onDestroy(() => {
-		progressStream.close();
+		lazyProgressStream.close();
 		rmPositionUpdate();
 	});
 </script>
