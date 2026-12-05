@@ -16,7 +16,7 @@ use chuchi::api::response::ResponseSettings;
 use core_lib::users::{get_token, get_token_from_cookie, DATA_TOKEN_COOKIE};
 
 // 1/2 year
-const TIMEOUT_DURATION: Duration = Duration::from_secs(365 * 24 * 60 * 60 * 60);
+const TIMEOUT_DURATION: Duration = Duration::from_secs(182 * 24 * 60 * 60);
 
 pub async fn sess_user_from_req(
 	header: &RequestHeader,
