@@ -30,11 +30,21 @@ pub fn get_token(header: &RequestHeader) -> Option<Token> {
 	header.value("auth-token").and_then(|t| t.parse().ok())
 }
 
+/// The `__Host-` prefix makes the browser refuse the cookie when it is set
+/// with a `Domain` (or without `Secure` and `Path=/`), so a parent or sibling
+/// domain can't plant its own data token.
+pub const DATA_TOKEN_COOKIE: &str = "__Host-data-token";
+
 pub fn get_token_from_cookie(header: &RequestHeader) -> Option<Token> {
+	// the browser might send other cookies as well (for example from a
+	// parent domain)
 	header
-		.value("cookie")
-		.and_then(|v| v.trim().strip_prefix("data-token="))
-		.and_then(|t| t.trim().parse().ok())
+		.value("cookie")?
+		.split(';')
+		.filter_map(|c| {
+			c.trim().strip_prefix(DATA_TOKEN_COOKIE)?.strip_prefix('=')
+		})
+		.find_map(|t| t.trim().parse().ok())
 }
 
 #[derive(Debug)]
@@ -70,5 +80,49 @@ impl ExtractorError for Error {
 
 	fn into_std(self) -> Box<dyn StdError + Send + Sync> {
 		Box::new(self)
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	use chuchi::header::{HeaderValues, Method};
+
+	fn header(cookie: &str) -> RequestHeader {
+		let mut values = HeaderValues::new();
+		values.insert("cookie", cookie);
+
+		RequestHeader {
+			address: ([127, 0, 0, 1], 0).into(),
+			method: Method::GET,
+			uri: "/".parse().unwrap(),
+			values,
+		}
+	}
+
+	#[test]
+	fn token_from_cookie() {
+		let token = Token::new();
+
+		for cookie in [
+			format!("{DATA_TOKEN_COOKIE}={token}"),
+			format!("other=1; {DATA_TOKEN_COOKIE}={token}"),
+			format!("{DATA_TOKEN_COOKIE}={token};other=1"),
+			format!("{DATA_TOKEN_COOKIE}=; {DATA_TOKEN_COOKIE}={token}"),
+		] {
+			assert_eq!(
+				get_token_from_cookie(&header(&cookie)),
+				Some(token.clone())
+			);
+		}
+
+		for cookie in [
+			"other=1".to_string(),
+			format!("data-token={token}"),
+			format!("{DATA_TOKEN_COOKIE}x={token}"),
+		] {
+			assert_eq!(get_token_from_cookie(&header(&cookie)), None);
+		}
 	}
 }
