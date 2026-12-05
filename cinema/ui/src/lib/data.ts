@@ -189,8 +189,10 @@ export class DashboardEntries {
 		list.forEach(entry => {
 			let updatedOn = entry.progressUpdatedOn();
 			// check if the entry might be the lastWatched
+			// a finished entry is not shown as lastWatched
 			if (
 				updatedOn &&
+				entry.percent() < MAX_PERCENT &&
 				(!lastWatchedTime || lastWatchedTime.time < updatedOn.time)
 			) {
 				lastWatchedTime = updatedOn;
@@ -291,7 +293,20 @@ export interface Entry {
 
 	activePercent(): number;
 
+	// true if the active video was watched to the end
+	activeCompleted(): boolean;
+
+	// where the active video should start, a completed one starts again
+	startPercent(): number;
+
 	creditsPercent(duration: number): number;
+
+	// the time in seconds where the credits start
+	creditsTime(totalLen: number): number;
+
+	// the progress at the position, once the credits start it counts as
+	// watched
+	watchedPercent(position: number, totalLen: number): number;
 
 	setProgress(percent: number): void;
 }
@@ -368,12 +383,24 @@ export class MovieEntry implements Entry {
 		return this.data.progress?.percent ?? 0;
 	}
 
+	activeCompleted(): boolean {
+		return this.activePercent() > MAX_PERCENT;
+	}
+
+	startPercent(): number {
+		return this.activeCompleted() ? 0 : this.activePercent();
+	}
+
 	creditsPercent(duration: number): number {
 		return this.data.creditsDuration(duration) / duration;
 	}
 
-	private creditsTime(totalLen: number): number {
+	creditsTime(totalLen: number): number {
 		return totalLen - this.data.creditsDuration(totalLen);
+	}
+
+	watchedPercent(position: number, totalLen: number): number {
+		return position >= this.creditsTime(totalLen) ? 1 : position / totalLen;
 	}
 
 	setProgress(percent: number) {
@@ -479,19 +506,25 @@ export class SeriesEntry implements Entry {
 		return this.episode().progress?.percent ?? 0;
 	}
 
+	activeCompleted(): boolean {
+		return this.activePercent() > MAX_PERCENT;
+	}
+
+	startPercent(): number {
+		return this.activeCompleted() ? 0 : this.activePercent();
+	}
+
 	// todo do we wan't credits percent and not duration?
 	creditsPercent(duration: number): number {
 		return this.episode().creditsDuration(duration) / duration;
 	}
 
-	calcPercent(position: number, totalLen: number): number {
-		// 2 minutes
-		const perc = position / this.creditsTime(totalLen);
-		return Math.max(Math.min(perc, 1), 0);
+	creditsTime(totalLen: number): number {
+		return totalLen - this.episode().creditsDuration(totalLen);
 	}
 
-	private creditsTime(totalLen: number): number {
-		return totalLen - this.episode().creditsDuration(totalLen);
+	watchedPercent(position: number, totalLen: number): number {
+		return position >= this.creditsTime(totalLen) ? 1 : position / totalLen;
 	}
 
 	setProgress(percent: number) {
