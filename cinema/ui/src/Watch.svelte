@@ -85,9 +85,13 @@
 		return `${entry.title()} S${padZero(season.season)}E${padZero(episode.episode)} ${episode.name}`;
 	}
 
-	async function updateVideo() {
+	// fromStart: a completed video starts again from the beginning
+	async function updateVideo(fromStart = true) {
 		const readyProm = video.waitReady();
-		video.setSrc(entry.activeSrc(), entry.activePercent());
+		video.setSrc(
+			entry.activeSrc(),
+			fromStart ? entry.startPercent() : entry.activePercent(),
+		);
 		await readyProm;
 
 		progress = video.progress();
@@ -160,9 +164,12 @@
 
 		const pos = video.position();
 
-		// const percent = entry.calcPercent(pos, video.len());
-		const percent = pos / video.len();
-		entry.setProgress(percent);
+		// a completed video which starts again stays completed until it
+		// plays
+		if (pos === 0 && entry.activeCompleted()) return;
+
+		const creditsTime = entry.creditsTime(video.len());
+		entry.setProgress(entry.watchedPercent(pos, video.len()));
 		try {
 			progressStream.send(entry.progressId(), entry.activePercent());
 		} catch (e) {
@@ -173,8 +180,6 @@
 		// let's skip the credits (only for series)
 		if (!isSeries(entry) || skippedCredits || !video.isPlaying()) return;
 
-		const creditsTime =
-			video.len() - entry.creditsPercent(video.len()) * video.len();
 		const inCreditsSkipZone = creditsTime < pos && pos < creditsTime + 1;
 		const atTheEnd = video.len() - 1 < pos;
 
@@ -316,8 +321,9 @@
 			throw e;
 		}
 
-		// now the video should be updated
-		await updateVideo();
+		// now the video should be updated, a completed episode should
+		// not start again
+		await updateVideo(false);
 	}
 
 	onDestroy(() => {
