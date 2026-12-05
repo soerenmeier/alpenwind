@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { loadEntries, DashboardEntries, Entry } from './lib/data';
+	import { LazyProgressStream } from './lib/api';
 	import Cover from './ui/cover.svelte';
 	import { getCore } from 'core-lib';
 	import BackBtn from 'core-lib-ui/BackBtn';
 	import Search from 'core-lib-ui/Search';
-	import { tick } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 
 	let searchValue = '';
 	export { searchValue as search };
@@ -60,26 +61,43 @@
 		});
 	}
 
-	function ctxMenu(e, entry) {
-		console.log('ctx', entry);
+	const progressStream = new LazyProgressStream();
+	onDestroy(() => {
+		progressStream.close();
+	});
 
-		if (entry.kind !== 'Movie') return;
-
+	function ctxMenu(e, entry: Entry) {
 		e.preventDefault();
 		e.stopPropagation();
 
-		// todo to make this work we need to add a new api
-		// to set progress
+		contextMenu.open(
+			e,
+			[
+				{ id: 'reset', text: 'Nonid gluegt' },
+				{ id: 'setCompleted', text: 'Scho gluegt' },
+			],
+			id => {
+				if (id === 'reset') setCompleted(entry, false);
+				else if (id === 'setCompleted') setCompleted(entry, true);
+			},
+		);
+	}
 
-		// openCtx(e,
-		// 	[
-		// 		{ id: 'reset', text: 'Nonid gluegt' },
-		// 		{ id: 'setCompleted', text: 'Scho gluegt' }
-		// 	],
-		// 	id => {
-		// 		console.log('id', id);
-		// 	}
-		// );
+	async function setCompleted(entry: Entry, completed: boolean) {
+		const updates = entry.setCompleted(completed);
+
+		try {
+			await progressStream.sendAll(session.getValid().token, updates);
+		} catch (e) {
+			console.log('could not send progress', e);
+			alert('position update het ned chöne gschickt werde');
+			// show what is saved, not the change that failed
+			load();
+			return;
+		}
+
+		entries = entries.inner.toDashboard();
+		if (searchEntries) searchEntries = entries.inner.search(searchValue);
 	}
 
 	function searchChange(val) {
@@ -156,7 +174,11 @@
 
 			<div class="list">
 				{#each searchEntries as entry}
-					<a href="/cinema/watch/{entry.id()}" class="entry">
+					<a
+						href="/cinema/watch/{entry.id()}"
+						class="entry"
+						on:contextmenu={e => ctxMenu(e, entry)}
+					>
 						<Cover
 							src={entry.poster()}
 							alt={entry.title()}

@@ -265,12 +265,76 @@ export class ProgressStream {
 		this.sender.send({ id, percent });
 	}
 
+	sendAll(updates: [ProgressId, number][]) {
+		updates.forEach(([id, percent]) => this.send(id, percent));
+	}
+
 	close() {
 		this.sender.close();
 	}
 }
 
-export function newProgressStream(): ProgressStream {
-	const sender = stream.newSender('progress');
-	return new ProgressStream(sender);
+// there is only one progress sender, a new one waits until one that was
+// closed while still opening is gone
+let progressClosing: Promise<void> = Promise.resolve();
+
+async function openProgressStream(token: string): Promise<ProgressStream> {
+	await progressClosing;
+
+	const progress = new ProgressStream(stream.newSender('progress'));
+	try {
+		await progress.open(token);
+	} catch (e) {
+		progress.close();
+		throw e;
+	}
+
+	return progress;
+}
+
+/// A progress stream that is only opened when it is first needed, a stream
+/// that failed is opened again by the next sendAll
+export class LazyProgressStream {
+	private opening: Promise<ProgressStream> | null = null;
+	private opened: ProgressStream | null = null;
+
+	async open(token: string): Promise<ProgressStream> {
+		const opening = (this.opening ??= openProgressStream(token));
+
+		try {
+			const stream = await opening;
+			if (this.opening === opening) this.opened = stream;
+			return stream;
+		} catch (e) {
+			if (this.opening === opening) this.close();
+			throw e;
+		}
+	}
+
+	async sendAll(token: string, updates: [ProgressId, number][]) {
+		const stream = await this.open(token);
+
+		try {
+			stream.sendAll(updates);
+		} catch (e) {
+			if (this.opened === stream) this.close();
+			throw e;
+		}
+	}
+
+	close() {
+		if (this.opened) {
+			// synchronously, so the next page can create its sender right away
+			this.opened.close();
+		} else if (this.opening) {
+			// a sender can only be closed once it is no longer opening
+			progressClosing = this.opening.then(
+				s => s.close(),
+				() => {},
+			);
+		}
+
+		this.opening = null;
+		this.opened = null;
+	}
 }
