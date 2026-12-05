@@ -17,7 +17,7 @@ export default class App {
 		return `${addr}assets/${this.key}/icon.png`;
 	}
 
-	name() {
+	name(): string {
 		throw new Error('todo name');
 	}
 
