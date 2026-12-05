@@ -91,3 +91,46 @@ impl Request for SaveReq {
 	const METHOD: Method = Method::POST;
 	const HEADERS: &'static [&'static str] = &["auth-token"];
 }
+
+// Avatar
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarReq {}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Avatar {
+	/// a data url (`data:image/jpeg;base64,...`)
+	pub avatar: Option<String>,
+}
+
+impl Request for AvatarReq {
+	type Response = Avatar;
+	type Error = Error;
+
+	const PATH: &'static str = "/api/users/avatar";
+	const METHOD: Method = Method::GET;
+	const HEADERS: &'static [&'static str] = &["auth-token"];
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveAvatarReq {
+	/// a data url (`data:image/jpeg;base64,...`), `None` removes the avatar
+	pub avatar: Option<String>,
+}
+
+/// the ui scales the image down to 256x256, this leaves plenty of room
+pub const MAX_AVATAR_LEN: usize = 512 * 1024;
+
+impl Request for SaveAvatarReq {
+	type Response = ();
+	type Error = Error;
+
+	const PATH: &'static str = "/api/users/avatar";
+	const METHOD: Method = Method::POST;
+	const HEADERS: &'static [&'static str] = &["auth-token"];
+	// the data url plus the json around it
+	const SIZE_LIMIT: usize = MAX_AVATAR_LEN + 1024;
+}

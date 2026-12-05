@@ -3,9 +3,12 @@
 	import { apps } from '../lib/apps';
 	import { getCore } from 'core-lib';
 	import DateTime from 'chuchi-legacy/time/DateTime';
+	import { avatar, loadAvatar } from '../lib/avatar';
 
 	const cl = getCore();
-	const { user } = cl;
+	const { user, session } = cl;
+
+	loadAvatar(session.get());
 
 	let dayStr = '';
 	let dateStr = '';
@@ -27,7 +30,14 @@
 
 <div id="apps" class="abs-full bg-image">
 	<div class="welcome">
-		<h1>Hallo {$user.name}!</h1>
+		<div class="greeting">
+			{#if $avatar}
+				<a href="/settings" class="avatar">
+					<img src={$avatar} alt="" />
+				</a>
+			{/if}
+			<h1>Hallo {$user.name}!</h1>
+		</div>
 		<p class="date-style date-cont">
 			<span class="day">{dayStr}</span>
 			<span class="date">{dateStr}</span>
@@ -59,6 +69,27 @@
 		border-radius: 10px;
 		justify-content: space-between;
 		align-items: center;
+	}
+
+	.greeting {
+		display: flex;
+		align-items: center;
+		gap: 15px;
+	}
+
+	.avatar {
+		display: block;
+		width: 50px;
+		height: 50px;
+		flex-shrink: 0;
+	}
+
+	.avatar img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border-radius: 50%;
+		object-fit: cover;
 	}
 
 	h1 {
@@ -122,6 +153,11 @@
 
 		.welcome {
 			margin-bottom: 40px;
+		}
+
+		.avatar {
+			width: 40px;
+			height: 40px;
 		}
 
 		h1 {

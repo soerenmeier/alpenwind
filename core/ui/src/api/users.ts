@@ -78,3 +78,20 @@ export async function save(
 
 	return new User(d);
 }
+
+/// returns the avatar as a data url or null
+export async function avatar(token: string): Promise<string | null> {
+	const d = await api.request('GET', 'avatar', null, {
+		'auth-token': token,
+	});
+
+	return d.avatar ?? null;
+}
+
+/// avatar needs to be a data url, null removes it
+export async function saveAvatar(
+	avatar: string | null,
+	token: string,
+): Promise<void> {
+	await api.request('POST', 'avatar', { avatar }, { 'auth-token': token });
+}

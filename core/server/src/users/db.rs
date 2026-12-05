@@ -9,13 +9,23 @@ use core_lib::users::db::UnsafeUser;
 
 use chuchi::Resource;
 use chuchi_postgres::json::Json;
+use chuchi_postgres::row::ToRow as _;
 use chuchi_postgres::table::TableOwned;
-use chuchi_postgres::{filter, row, try2, whr, Error};
-use chuchi_postgres::{Database, Result, UniqueId};
+use chuchi_postgres::{filter, row, try2, whr, Error, FromRow, ToRow};
+use chuchi_postgres::{Database, Result, TableTempl, UniqueId};
+
+/// A profile photo as a data url (`data:image/jpeg;base64,...`)
+#[derive(Debug, Clone, TableTempl, ToRow, FromRow)]
+struct AvatarRow {
+	#[index(primary)]
+	user_id: UniqueId,
+	data: String,
+}
 
 #[derive(Debug, Clone, Resource)]
 pub struct Users {
 	table: TableOwned<UnsafeUser>,
+	avatars: TableOwned<AvatarRow>,
 	sessions: Sessions,
 }
 
@@ -23,6 +33,7 @@ impl Users {
 	pub async fn new(db: &Database) -> Self {
 		Self {
 			table: db.table_owned("users").create().await,
+			avatars: db.table_owned("user_avatars").create().await,
 			sessions: Sessions::new(),
 		}
 	}
@@ -89,6 +100,43 @@ impl Users {
 		} else {
 			self.table.update(row! { &name }, whr!(id)).await
 		}
+	}
+
+	pub async fn avatar(&self, user_id: &UniqueId) -> Result<Option<String>> {
+		self.avatars
+			.find_one(filter!(user_id))
+			.await
+			.map(|opt| opt.map(|a| a.data))
+	}
+
+	/// `None` removes the avatar
+	pub async fn set_avatar(
+		&self,
+		user_id: &UniqueId,
+		data: Option<String>,
+	) -> Result<()> {
+		let Some(data) = data else {
+			return self.avatars.delete(whr!(user_id)).await;
+		};
+
+		let avatar = AvatarRow {
+			user_id: *user_id,
+			data,
+		};
+
+		let table = self.avatars.name();
+		let mut sql = format!("INSERT INTO \"{table}\" (");
+		avatar.insert_columns(&mut sql);
+		sql.push_str(") VALUES (");
+		avatar.insert_values(&mut sql);
+		sql.push_str(
+			") ON CONFLICT (\"user_id\") DO UPDATE SET \"data\" = excluded.data",
+		);
+
+		let conn = self.avatars.get_connection().await?;
+		let conn = conn.connection();
+		let stmt = conn.prepare_cached(&sql).await?;
+		conn.execute_raw(&stmt, avatar.params()).await.map(|_| ())
 	}
 
 	pub fn sessions_cleanup(&self) {

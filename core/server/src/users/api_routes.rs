@@ -1,5 +1,6 @@
 use super::api::{
-	Login, LoginByTokenReq, LoginReq, LogoutReq, RenewReq, SaveReq,
+	Avatar, AvatarReq, Login, LoginByTokenReq, LoginReq, LogoutReq, RenewReq,
+	SaveAvatarReq, SaveReq, MAX_AVATAR_LEN,
 };
 use super::db::Users;
 use super::{Session, Timeout, User};
@@ -142,10 +143,47 @@ async fn save(
 	Ok(user)
 }
 
+#[api(AvatarReq)]
+async fn get_avatar(header: &RequestHeader, users: &Users) -> Result<Avatar> {
+	let (_, user) = sess_user_from_req(header, users).await?;
+
+	Ok(Avatar {
+		avatar: users.avatar(&user.id).await?,
+	})
+}
+
+#[api(SaveAvatarReq)]
+async fn save_avatar(
+	req: SaveAvatarReq,
+	header: &RequestHeader,
+	users: &Users,
+) -> Result<()> {
+	let (_, user) = sess_user_from_req(header, users).await?;
+
+	if let Some(avatar) = &req.avatar {
+		let base64 = ["data:image/jpeg;base64,", "data:image/png;base64,"]
+			.iter()
+			.find_map(|p| avatar.strip_prefix(p));
+		let valid = base64.is_some_and(|b| {
+			b.bytes()
+				.all(|c| c.is_ascii_alphanumeric() || b"+/=".contains(&c))
+		});
+		if !valid || avatar.len() > MAX_AVATAR_LEN {
+			return Err(Error::Request("invalid avatar".into()));
+		}
+	}
+
+	users.set_avatar(&user.id, req.avatar).await?;
+
+	Ok(())
+}
+
 pub fn add_routes(server: &mut Chuchi) {
 	server.add_route(login);
 	server.add_route(login_by_token);
 	server.add_route(renew);
 	server.add_route(logout);
 	server.add_route(save);
+	server.add_route(get_avatar);
+	server.add_route(save_avatar);
 }
