@@ -100,7 +100,7 @@ pub struct DataToken;
 impl AuthToken for DataToken {
 	fn get_token(header: &RequestHeader) -> Result<TokenKind, Error> {
 		super::get_token_from_cookie(header)
-			.ok_or(Error::MissingAuthToken)
+			.ok_or(Error::MissingDataToken)
 			.map(TokenKind::Data)
 	}
 }

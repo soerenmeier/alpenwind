@@ -13,7 +13,7 @@ use chuchi::Chuchi;
 use chuchi::api;
 
 use chuchi::api::response::ResponseSettings;
-use core_lib::users::{get_token, get_token_from_cookie};
+use core_lib::users::{get_token, get_token_from_cookie, DATA_TOKEN_COOKIE};
 
 // 1/2 year
 const TIMEOUT_DURATION: Duration = Duration::from_secs(365 * 24 * 60 * 60 * 60);
@@ -53,10 +53,10 @@ fn set_cookie(headers: &mut ResponseSettings, sess: Option<&Session>) {
 	if let Some(sess) = sess {
 		headers.header(
 			"set-cookie",
-			format!("data-token={}; {setts}", sess.data_token),
+			format!("{DATA_TOKEN_COOKIE}={}; {setts}", sess.data_token),
 		);
 	} else {
-		headers.header("set-cookie", format!("data-token=; {setts}"));
+		headers.header("set-cookie", format!("{DATA_TOKEN_COOKIE}=; {setts}"));
 	}
 }
 
