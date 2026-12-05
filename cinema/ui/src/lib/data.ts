@@ -468,8 +468,8 @@ export class SeriesEntry implements Entry {
 		return this.inner.name;
 	}
 
-	/// the newest progress of all episodes, so a series stays the last
-	/// watched one after an episode is finished
+	// the newest progress of all episodes, so a series stays the last
+	// watched one after an episode is finished
 	progressUpdatedOn(): DateTime | null {
 		let newest: DateTime | null = null;
 		for (const season of this.seasons) {
