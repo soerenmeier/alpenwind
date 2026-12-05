@@ -83,11 +83,12 @@ export default class Video {
 			throw new Error('canplay was not triggered');
 	}
 
-	setSrc(src: string, newPercent: number) {
+	/// returns true if the source changed
+	setSrc(src: string, newPercent: number): boolean {
 		// the same source, let's just update the position
 		if (this.el.src === src) {
 			this.el.currentTime = newPercent * this.el.duration;
-			return;
+			return false;
 		}
 
 		this.el.src = src;
@@ -99,6 +100,8 @@ export default class Video {
 		// this might not be necessary but i'm on the safe side
 		// the problem is this might triggered a timeupdate
 		this.setPercentOnMetadataLoaded = newPercent;
+
+		return true;
 	}
 
 	position() {

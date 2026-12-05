@@ -52,6 +52,8 @@
 	let credits = 0;
 	let watchedTime = '00:00';
 	let remainingTime = '00:00';
+	// true until the video can be played
+	let loading = true;
 	let progressStream = newProgressStream();
 	let rmPositionUpdate = () => {};
 	async function load() {
@@ -88,11 +90,17 @@
 	// fromStart: a completed video starts again from the beginning
 	async function updateVideo(fromStart = true) {
 		const readyProm = video.waitReady();
-		video.setSrc(
+		// the same source only seeks, which might not trigger canplay
+		const srcChanged = video.setSrc(
 			entry.activeSrc(),
 			fromStart ? entry.startPercent() : entry.activePercent(),
 		);
-		await readyProm;
+		if (srcChanged) loading = true;
+		try {
+			await readyProm;
+		} finally {
+			loading = false;
+		}
 
 		progress = video.progress();
 		updateProgressText();
@@ -135,6 +143,8 @@
 	}
 
 	function play() {
+		if (loading) return;
+
 		showOverlay = false;
 		video.play();
 		waitThenHideMouse();
@@ -216,6 +226,8 @@
 
 	// from seekbar
 	function onProgressUpdate(e) {
+		if (loading) return;
+
 		const nProg = e.detail;
 		video.setProgress(nProg);
 		progress = nProg;
@@ -270,10 +282,10 @@
 				else pause();
 				break;
 			case LEFT:
-				video.reverse(10);
+				if (!loading) video.reverse(10);
 				break;
 			case RIGHT:
-				video.forward(10);
+				if (!loading) video.forward(10);
 				break;
 			case SPACE:
 				if (showOverlay) play();
@@ -370,11 +382,15 @@
 
 				<span
 					class="play"
+					class:loading
 					bind:this={ovPlayBtn}
 					style={bgImg('play.svg')}
 				></span>
+				{#if loading}
+					<span class="loader"></span>
+				{/if}
 
-				<footer>
+				<footer class:loading>
 					<span class="text">{watchedTime}</span>
 					<SeekBar
 						{progress}
@@ -458,6 +474,39 @@
 		background-position: center;
 		transform: translate(-50%, -50%);
 		cursor: pointer;
+		transition: opacity 0.2s ease;
+	}
+
+	footer.loading {
+		opacity: 0.3;
+		pointer-events: none;
+	}
+
+	.play.loading {
+		opacity: 0.3;
+		cursor: default;
+	}
+
+	.loader {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 120px;
+		height: 120px;
+		border: 3px solid var(--white);
+		border-top-color: transparent;
+		border-radius: 50%;
+		pointer-events: none;
+		animation: spin 1s linear infinite;
+	}
+
+	@keyframes spin {
+		from {
+			transform: translate(-50%, -50%) rotate(0deg);
+		}
+		to {
+			transform: translate(-50%, -50%) rotate(360deg);
+		}
 	}
 
 	footer {
