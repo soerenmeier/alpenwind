@@ -5,6 +5,7 @@
 	import PasswordComp from './ui/password.svelte';
 	import AddOverlay from './ui/addoverlay.svelte';
 	import MasterPwOverlay from './ui/masterpwoverlay.svelte';
+	import ShowPwOverlay from './ui/showpwoverlay.svelte';
 	import { all, EditPassword, edit, delete_ } from './lib/api.ts';
 	import Listeners from 'chuchi-utils/sync/Listeners';
 	import { sortToHigher } from 'chuchi-utils';
@@ -34,6 +35,9 @@
 
 	let showMasterPwOverlay = false;
 	let masterPwListeners = new Listeners();
+
+	// { site, username, password } with the decrypted password
+	let shownPassword = null;
 
 	/* functions */
 	function sortPasswords() {
@@ -137,7 +141,11 @@
 			if (masterPw === null) return;
 
 			const realPw = await decrypt(masterPw, pw.password);
-			prompt(pw.site + ': ' + pw.username, realPw);
+			shownPassword = {
+				site: pw.site,
+				username: pw.username,
+				password: realPw,
+			};
 		} catch (e) {
 			console.log('error', e);
 			alert('Cha ned ds passwort entschlüssle');
@@ -185,6 +193,8 @@
 		if (showMasterPwOverlay) masterPwListeners.trigger(null);
 
 		if (showAddOverlay) onAddClose();
+
+		shownPassword = null;
 	}
 </script>
 
@@ -221,6 +231,13 @@
 
 	{#if showMasterPwOverlay}
 		<MasterPwOverlay on:close={e => masterPwListeners.trigger(e.detail)} />
+	{/if}
+
+	{#if shownPassword}
+		<ShowPwOverlay
+			{...shownPassword}
+			on:close={() => (shownPassword = null)}
+		/>
 	{/if}
 </div>
 
