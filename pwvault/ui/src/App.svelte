@@ -155,13 +155,24 @@
 			],
 			async id => {
 				if (id === 'edit') {
-					editPassword = new EditPassword(pw);
-					const masterPw = await requestMasterPw();
-					editPassword.password = await decrypt(
-						masterPw,
-						editPassword.password,
-					);
-					showAddOverlay = true;
+					try {
+						const masterPw = await requestMasterPw();
+						if (masterPw === null) return;
+
+						const password = new EditPassword(pw);
+						password.password = await decrypt(
+							masterPw,
+							pw.password,
+						);
+
+						// only set it once decrypted, or the next add would
+						// open and overwrite this entry
+						editPassword = password;
+						showAddOverlay = true;
+					} catch (e) {
+						console.log('error', e);
+						alert('Cha ned ds passwort entschlüssle');
+					}
 				} else if (id === 'delete') {
 					if (!confirm('Passwort würklech lösche?')) return;
 
